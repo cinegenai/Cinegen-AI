@@ -557,9 +557,15 @@
 
     // Initialize Firebase using environment config
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'cinegen-ai-default';
-    const firebaseConfig = typeof __firebase_config !== 'undefined'
-      ? JSON.parse(__firebase_config)
-      : {};
+    const firebaseConfig = {
+      apiKey: "AIzaSyDeLARL1n28NlCXXQ-wwSA95ZzeM-DieFk",
+      authDomain: "cinegen-ai-a9d4f.firebaseapp.com",
+      projectId: "cinegen-ai-a9d4f",
+      storageBucket: "cinegen-ai-a9d4f.firebasestorage.app",
+      messagingSenderId: "265067878347",
+      appId: "1:265067878347:web:6f2f38f63a51abf4f8f14e",
+      measurementId: "G-ZYLLDP367P"
+    };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);

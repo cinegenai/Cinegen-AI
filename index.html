@@ -817,7 +817,8 @@
     }
 
    function updateNavProfileUI() {
-      const isAdmin = currentUser && currentUser.email === ADMIN_EMAIL;
+    const userEmail = (currentUser?.email || '').trim().toLowerCase();
+      const isAdmin = userEmail === 'nehasharma691433@gmail.com';
       if ($('nav-admin-btn')) $('nav-admin-btn').classList.toggle('hidden', !isAdmin);
 
       if (!currentUserProfile) return;

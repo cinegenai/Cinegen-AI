@@ -1157,7 +1157,13 @@
       updateNavProfileUI();
     });
 
+    const ADMIN_EMAIL = "nehasharma691433@gmail.com"; // Agar koi aur email admin rakhni hai to yahan badal dein
+
     $('nav-admin-btn').addEventListener('click', () => {
+      if (!currentUser || currentUser.email !== ADMIN_EMAIL) {
+        showToast('Access Denied: Admin only!', 'error');
+        return;
+      }
       activeView = 'admin';
       $('user-dashboard').classList.add('hidden');
       $('admin-dashboard').classList.remove('hidden');

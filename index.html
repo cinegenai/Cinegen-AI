@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineGen AI — Studio Video Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            obsidian: '#09090b',
+            surface: '#18181b',
+            borderline: '#27272a',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid #27272a;
+    }
+    .gradient-btn {
+      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+      transition: all 0.2s ease;
+    }
+    .gradient-btn:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 25px -5px rgba(124, 58, 237, 0.45);
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #a78bfa 0%, #818cf8 50%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    .glow-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(124, 58, 237, 0.14), transparent 35%),
+        radial-gradient(circle at 85% 25%, rgba(79, 70, 229, 0.12), transparent 35%),
+        radial-gradient(circle at 50% 85%, rgba(147, 51, 234, 0.08), transparent 40%);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-violet-500/30 selection:text-violet-200">
+  <div class="glow-bg"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+  <!-- App Shell -->
+  <div id="app" class="relative z-10 min-h-screen flex flex-col">
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 z-50 bg-obsidian flex flex-col items-center justify-center gap-4">
+      <div class="w-12 h-12 rounded-2xl gradient-btn flex items-center justify-center animate-pulse shadow-lg shadow-violet-600/30">
+        <i data-lucide="clapperboard" class="w-6 h-6 text-white"></i>
+      </div>
+      <p class="text-sm text-zinc-400 font-medium tracking-wide">Initializing CineGen AI Studio...</p>
+    </div>
+
+    <!-- Auth View -->
+    <div id="auth-view" class="hidden min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md glass-card rounded-3xl p-8 shadow-2xl shadow-black/60">
+        <div class="flex flex-col items-center text-center mb-8">
+          <div class="w-14 h-14 rounded-2xl gradient-btn flex items-center justify-center mb-4 shadow-lg shadow-violet-600/30">
+            <i data-lucide="clapperboard" class="w-7 h-7 text-white"></i>
+          </div>
+          <h1 class="text-2xl font-bold tracking-tight text-white">CineGen <span class="gradient-text">AI</span></h1>
+          <p class="text-sm text-zinc-400 mt-1.5">Transform any photo into cinematic AI video</p>
+          <div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-300 text-xs font-medium">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            Get 50 Free Credits on Sign Up
+          </div>
+        </div>
+
+        <!-- Google Sign In -->
+        <button id="google-signin-btn" type="button"
+          class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700 text-white font-medium text-sm transition mb-5">
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 5.04c1.9 0 3.6.65 4.94 1.93l3.7-3.7C18.4 1.19 15.48 0 12 0 7.31 0 3.25 2.69 1.25 6.6l4.31 3.35C6.58 7.05 9.07 5.04 12 5.04z"/>
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.87 3c2.26-2.09 3.55-5.17 3.55-8.82z"/>
+            <path fill="#FBBC05" d="M5.56 14.05A7.18 7.18 0 0 1 5.18 12c0-.71.13-1.4.38-2.05L1.25 6.6A11.96 11.96 0 0 0 0 12c0 1.92.45 3.74 1.25 5.4l4.31-3.35z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3c-1.08.72-2.45 1.16-4.06 1.16-2.93 0-5.42-2.01-6.44-4.7l-4.31 3.35C3.25 21.31 7.31 24 12 24z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div class="relative flex py-2 items-center mb-5">
+          <div class="flex-grow border-t border-zinc-800"></div>
+          <span class="flex-shrink mx-4 text-xs text-zinc-500 uppercase tracking-wider">or email</span>
+          <div class="flex-grow border-t border-zinc-800"></div>
+        </div>
+
+        <!-- Auth Tabs -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-900 border border-zinc-800 mb-5">
+          <button id="tab-login" type="button" class="py-2 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow">Sign In</button>
+          <button id="tab-signup" type="button" class="py-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-white">Create Account</button>
+        </div>
+
+        <form id="auth-form" class="space-y-4">
+          <div id="name-field" class="hidden">
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Full Name</label>
+            <input id="auth-name" type="text" placeholder="Rahul Sharma"
+              class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none text-sm text-white placeholder-zinc-600 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Email Address</label>
+            <input id="auth-email" type="email" required placeholder="you@example.com"
+              class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none text-sm text-white placeholder-zinc-600 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Password</label>
+            <input id="auth-password" type="password" required minlength="6" placeholder="••••••••"
+              class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none text-sm text-white placeholder-zinc-600 transition" />
+          </div>
+          <button id="auth-submit-btn" type="submit"
+            class="w-full gradient-btn py-3 rounded-xl text-sm font-semibold text-white shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2">
+            <span>Sign In</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Quick Guest / Demo Info -->
+        <div class="mt-6 pt-5 border-t border-zinc-800/80 text-center">
+          <button id="guest-signin-btn" type="button" class="text-xs text-violet-400 hover:text-violet-300 font-medium transition">
+            Or continue instantly as Guest Demo User →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Workspace (Authenticated) -->
+    <div id="main-view" class="hidden flex-1 flex flex-col">
+      <!-- Navbar -->
+      <header class="sticky top-0 z-30 glass-card border-x-0 border-t-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <!-- Logo -->
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl gradient-btn flex items-center justify-center shadow-md shadow-violet-600/25">
+              <i data-lucide="clapperboard" class="w-5 h-5 text-white"></i>
+            </div>
+            <div class="leading-tight">
+              <span class="font-bold text-white tracking-tight text-base">CineGen <span class="gradient-text">AI</span></span>
+              <span class="hidden sm:block text-[10px] text-zinc-500 font-medium uppercase tracking-widest">Studio Suite</span>
+            </div>
+          </div>
+
+          <!-- Center Nav Tabs -->
+          <nav class="flex items-center bg-zinc-900/90 border border-zinc-800 p-1 rounded-xl">
+            <button id="nav-user-btn" type="button"
+              class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-zinc-800 text-white shadow">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-violet-400"></i>
+              <span>Studio</span>
+            </button>
+            <button id="nav-admin-btn" type="button"
+              class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-zinc-400 hover:text-white">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Admin Panel</span>
+              <span id="admin-pending-pill" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
+            </button>
+          </nav>
+
+          <!-- Right Controls -->
+          <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Credit Balance Pill -->
+            <button id="nav-credits-btn" type="button"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/25 text-violet-200 text-xs font-semibold transition">
+              <i data-lucide="coins" class="w-3.5 h-3.5 text-violet-400"></i>
+              <span id="nav-credit-count">0</span>
+              <span class="hidden sm:inline text-violet-300/80">Credits</span>
+            </button>
+
+            <!-- User Profile & Logout -->
+            <div class="flex items-center gap-2 pl-2 border-l border-zinc-800">
+              <div class="hidden md:block text-right leading-tight">
+                <p id="nav-user-name" class="text-xs font-semibold text-white truncate max-w-[120px]">User</p>
+                <p id="nav-user-role" class="text-[10px] text-zinc-500 uppercase tracking-wider">Creator</p>
+              </div>
+              <button id="logout-btn" title="Sign Out"
+                class="p-2 rounded-xl bg-zinc-900 hover:bg-red-500/10 border border-zinc-800 hover:border-red-500/30 text-zinc-400 hover:text-red-400 transition">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content Container -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ================= USER DASHBOARD VIEW ================= -->
+        <section id="user-dashboard" class="space-y-8">
+          <!-- Stats Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Remaining Credits</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="stat-credits" class="text-3xl font-bold text-white">0</span>
+                  <span class="text-xs text-zinc-500">10 / video</span>
+                </div>
+                <button id="open-recharge-btn" type="button"
+                  class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-violet-400 hover:text-violet-300 transition">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Credits (UPI)
+                </button>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+                <i data-lucide="wallet" class="w-6 h-6 text-violet-400"></i>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Videos Generated</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="stat-completed" class="text-3xl font-bold text-white">0</span>
+                  <span class="text-xs text-emerald-400">Ready</span>
+                </div>
+                <p class="mt-3 text-xs text-zinc-500">Private to your account</p>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                <i data-lucide="film" class="w-6 h-6 text-emerald-400"></i>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Pending Requests</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="stat-pending" class="text-3xl font-bold text-white">0</span>
+                  <span class="text-xs text-amber-400">In queue</span>
+                </div>
+                <p class="mt-3 text-xs text-zinc-500">Manual HD fulfillment</p>
+              </div>
+              <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                <i data-lucide="clock" class="w-6 h-6 text-amber-400"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Generator Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Create Request Form -->
+            <div class="lg:col-span-5 glass-card rounded-3xl p-6 shadow-xl">
+              <div class="flex items-center justify-between mb-5">
+                <div>
+                  <h2 class="text-lg font-bold text-white">Create AI Video</h2>
+                  <p class="text-xs text-zinc-400">Upload a reference photo and describe the motion.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-700 text-[11px] font-medium text-zinc-300">
+                  Cost: 10 Credits
+                </span>
+              </div>
+
+              <form id="video-request-form" class="space-y-5">
+                <!-- Drop Zone -->
+                <div>
+                  <label class="block text-xs font-medium text-zinc-300 mb-2">Source Photo *</label>
+                  <div id="drop-zone"
+                    class="relative border-2 border-dashed border-zinc-700 hover:border-violet-500/60 rounded-2xl p-5 text-center cursor-pointer transition bg-zinc-900/50 hover:bg-zinc-900/80 overflow-hidden">
+                    <input id="photo-input" type="file" accept="image/*" class="hidden" />
+                    <div id="upload-placeholder" class="flex flex-col items-center gap-2 py-4">
+                      <div class="w-11 h-11 rounded-xl bg-zinc-800 flex items-center justify-center text-violet-400">
+                        <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                      </div>
+                      <p class="text-sm font-medium text-zinc-200">Click or drag photo here</p>
+                      <p class="text-[11px] text-zinc-500">JPG, PNG, WEBP — Auto-compressed free for fast upload</p>
+                    </div>
+                    <div id="upload-preview-wrap" class="hidden relative">
+                      <img id="upload-preview" src="" alt="Preview" class="w-full max-h-56 object-contain rounded-xl mx-auto" />
+                      <button id="clear-photo-btn" type="button"
+                        class="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-red-600 text-white transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Prompt -->
+                <div>
+                  <label class="block text-xs font-medium text-zinc-300 mb-2">Motion & Scene Prompt *</label>
+                  <textarea id="prompt-input" rows="3" required
+                    placeholder="e.g., Slow cinematic camera zoom in, soft golden hour lighting, natural blinking and subtle smile..."
+                    class="w-full px-4 py-3 rounded-xl bg-zinc-900/90 border border-zinc-800 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none text-sm text-white placeholder-zinc-600 resize-none transition"></textarea>
+                  <!-- Preset Chips -->
+                  <div class="flex flex-wrap gap-1.5 mt-2.5">
+                    <button type="button" class="preset-chip px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-violet-500/20 border border-zinc-700 hover:border-violet-500/40 text-[11px] text-zinc-300 hover:text-violet-200 transition">Cinematic Slow Motion</button>
+                    <button type="button" class="preset-chip px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-violet-500/20 border border-zinc-700 hover:border-violet-500/40 text-[11px] text-zinc-300 hover:text-violet-200 transition">Realistic Talking</button>
+                    <button type="button" class="preset-chip px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-violet-500/20 border border-zinc-700 hover:border-violet-500/40 text-[11px] text-zinc-300 hover:text-violet-200 transition">Zoom In</button>
+                    <button type="button" class="preset-chip px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-violet-500/20 border border-zinc-700 hover:border-violet-500/40 text-[11px] text-zinc-300 hover:text-violet-200 transition">Anime Style</button>
+                  </div>
+                </div>
+
+                <!-- Aspect Ratio -->
+                <div>
+                  <label class="block text-xs font-medium text-zinc-300 mb-2">Aspect Ratio</label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <label class="cursor-pointer">
+                      <input type="radio" name="aspectRatio" value="16:9" class="peer hidden" checked />
+                      <div class="py-2.5 px-2 rounded-xl border border-zinc-800 bg-zinc-900/70 peer-checked:border-violet-500 peer-checked:bg-violet-500/10 text-center transition">
+                        <p class="text-xs font-semibold text-white">16:9</p>
+                        <p class="text-[10px] text-zinc-500">Landscape</p>
+                      </div>
+                    </label>
+                    <label class="cursor-pointer">
+                      <input type="radio" name="aspectRatio" value="9:16" class="peer hidden" />
+                      <div class="py-2.5 px-2 rounded-xl border border-zinc-800 bg-zinc-900/70 peer-checked:border-violet-500 peer-checked:bg-violet-500/10 text-center transition">
+                        <p class="text-xs font-semibold text-white">9:16</p>
+                        <p class="text-[10px] text-zinc-500">Reels/Shorts</p>
+                      </div>
+                    </label>
+                    <label class="cursor-pointer">
+                      <input type="radio" name="aspectRatio" value="1:1" class="peer hidden" />
+                      <div class="py-2.5 px-2 rounded-xl border border-zinc-800 bg-zinc-900/70 peer-checked:border-violet-500 peer-checked:bg-violet-500/10 text-center transition">
+                        <p class="text-xs font-semibold text-white">1:1</p>
+                        <p class="text-[10px] text-zinc-500">Square</p>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+
+                <button id="generate-btn" type="submit"
+                  class="w-full gradient-btn py-3.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                  <i data-lucide="wand-2" class="w-4 h-4"></i>
+                  <span>Generate Video (10 Credits)</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- My Videos Gallery -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-lg font-bold text-white">My Videos & History</h2>
+                  <p class="text-xs text-zinc-400">Strictly private — only you can view your uploads and delivered videos.</p>
+                </div>
+                <span id="my-videos-count" class="text-xs font-medium text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1 rounded-full">0 items</span>
+              </div>
+
+              <div id="user-requests-list" class="space-y-4">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SECRET ADMIN PANEL VIEW ================= -->
+        <section id="admin-dashboard" class="hidden space-y-8">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                <i data-lucide="lock" class="w-3 h-3"></i> Secret Admin Fulfillment Console
+              </div>
+              <h2 class="text-2xl font-bold text-white">Order Queue & User Credits</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Download user photos, run them on your Hugging Face model, and paste the Google Drive / YouTube Unlisted / MP4 link.</p>
+            </div>
+            <!-- Admin Sub-Tabs -->
+            <div class="inline-flex p-1 rounded-xl bg-zinc-900 border border-zinc-800 self-start">
+              <button id="admin-tab-orders" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-white shadow transition">Orders Queue</button>
+              <button id="admin-tab-users" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Users & Credits</button>
+            </div>
+          </div>
+
+          <!-- Admin KPIs -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p class="text-xs text-zinc-400 uppercase tracking-wider font-medium">Pending Orders</p>
+                <p id="admin-kpi-pending" class="text-3xl font-bold text-amber-400 mt-1">0</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                <i data-lucide="inbox" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p class="text-xs text-zinc-400 uppercase tracking-wider font-medium">Total Users</p>
+                <p id="admin-kpi-users" class="text-3xl font-bold text-indigo-400 mt-1">0</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                <i data-lucide="users" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <p class="text-xs text-zinc-400 uppercase tracking-wider font-medium">Completed Videos</p>
+                <p id="admin-kpi-completed" class="text-3xl font-bold text-emerald-400 mt-1">0</p>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Orders Section -->
+          <div id="admin-orders-section" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <button data-filter="all" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white">All</button>
+                <button data-filter="pending" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white">Pending</button>
+                <button data-filter="processing" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white">Processing</button>
+                <button data-filter="completed" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white">Completed</button>
+              </div>
+            </div>
+            <div id="admin-orders-list" class="grid grid-cols-1 gap-4">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Admin Users Section -->
+          <div id="admin-users-section" class="hidden glass-card rounded-3xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-400 bg-zinc-900/60">
+                    <th class="px-6 py-4 font-semibold">User</th>
+                    <th class="px-6 py-4 font-semibold">Email</th>
+                    <th class="px-6 py-4 font-semibold">Orders</th>
+                    <th class="px-6 py-4 font-semibold">Credits</th>
+                    <th class="px-6 py-4 font-semibold text-right">Adjust Credits</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody" class="divide-y divide-zinc-800/70 text-sm">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Video Player Modal -->
+  <div id="video-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl border-zinc-700">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
+        <div class="min-w-0 pr-4">
+          <h3 class="text-sm font-bold text-white truncate">Your Generated AI Video</h3>
+          <p id="video-modal-prompt" class="text-xs text-zinc-400 truncate mt-0.5"></p>
+        </div>
+        <button id="close-video-modal" type="button" class="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="video-modal-body" class="bg-black aspect-video flex items-center justify-center relative">
+        <!-- Video or iframe injected here -->
+      </div>
+      <div class="px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-zinc-900/80 border-t border-zinc-800">
+        <span class="text-xs text-zinc-400">Private delivery via CineGen AI</span>
+        <a id="video-download-link" href="#" target="_blank" rel="noopener noreferrer"
+          class="gradient-btn px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-2">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          Open / Download Video
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Credits / UPI Modal -->
+  <div id="recharge-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl w-full max-w-md p-6 shadow-2xl border-zinc-700">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">Add Credits</h3>
+        <button id="close-recharge-modal" type="button" class="p-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-400 leading-relaxed mb-5">
+        Credits are added manually after UPI verification. Pay via UPI and share your registered email with the admin to receive instant credits.
+      </p>
+      <div class="space-y-2.5 mb-5">
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+          <div>
+            <p class="text-sm font-bold text-white">50 Credits</p>
+            <p class="text-[11px] text-zinc-500">5 HD AI Videos</p>
+          </div>
+          <span class="text-sm font-bold text-violet-400">₹99</span>
+        </div>
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-violet-500/10 border border-violet-500/30">
+          <div>
+            <p class="text-sm font-bold text-white">150 Credits <span class="text-[10px] ml-1 px-1.5 py-0.5 rounded bg-violet-500 text-white">Popular</span></p>
+            <p class="text-[11px] text-zinc-400">15 HD AI Videos</p>
+          </div>
+          <span class="text-sm font-bold text-violet-300">₹249</span>
+        </div>
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+          <div>
+            <p class="text-sm font-bold text-white">500 Credits</p>
+            <p class="text-[11px] text-zinc-500">50 HD AI Videos</p>
+          </div>
+          <span class="text-sm font-bold text-violet-400">₹699</span>
+        </div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 mb-5">
+        <p class="text-[11px] text-zinc-500 uppercase tracking-wider mb-1">Your Account Email (share for recharge)</p>
+        <div class="flex items-center justify-between gap-2">
+          <code id="recharge-user-email" class="text-xs text-violet-300 truncate"></code>
+          <button id="copy-email-btn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white">Copy</button>
+        </div>
+      </div>
+      <button id="close-recharge-btn-2" type="button" class="w-full gradient-btn py-2.5 rounded-xl text-sm font-semibold text-white">Got it</button>
+    </div>
+  </div>
+
+  <!-- Firebase App Script -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      GoogleAuthProvider,
+      signInWithPopup,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      onAuthStateChanged,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      addDoc,
+      collection,
+      onSnapshot,
+      increment
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Initialize Firebase using environment config
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cinegen-ai-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : {};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Public shared collections per strict path rules so Admin can see all users & orders
+    const usersColRef = () => collection(db, 'artifacts', appId, 'public', 'data', 'users');
+    const userDocRef = (uid) => doc(db, 'artifacts', appId, 'public', 'data', 'users', uid);
+    const requestsColRef = () => collection(db, 'artifacts', appId, 'public', 'data', 'requests');
+    const requestDocRef = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'requests', id);
+
+    // State
+    let currentUser = null;
+    let currentUserProfile = null;
+    let allUsers = [];
+    let allRequests = [];
+    let authMode = 'login';
+    let adminFilter = 'all';
+    let activeView = 'user';
+    let selectedPhotoBase64 = null;
+    let unsubUsers = null;
+    let unsubRequests = null;
+
+    // UI Helpers
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(message, type = 'info') {
+      const container = $('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+        error: 'bg-red-950/90 border-red-500/40 text-red-200',
+        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-100',
+        warning: 'bg-amber-950/90 border-amber-500/40 text-amber-200'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info',
+        warning: 'alert-triangle'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function copyText(text, label = 'Copied to clipboard!') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(label, 'success');
+      } catch {
+        showToast('Could not copy text', 'error');
+      }
+      ta.remove();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDate(ts) {
+      if (!ts) return 'Just now';
+      const d = new Date(ts);
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ' • ' +
+        d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Compress image client-side via Canvas to max 800px (free storage in Firestore!)
+    function compressImageToBase64(file, maxDim = 800, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Convert video URL (Google Drive, YouTube, or direct MP4) to embed info
+    function parseVideoUrl(url) {
+      if (!url) return { type: 'none', embedUrl: '', downloadUrl: '' };
+      const trimmed = url.trim();
+
+      // Google Drive link handling
+      const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+                         trimmed.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+      if (driveMatch) {
+        const fileId = driveMatch[1];
+        return {
+          type: 'iframe',
+          embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+          downloadUrl: `https://drive.google.com/uc?export=download&id=${fileId}`
+        };
+      }
+
+      // YouTube / Shorts link handling
+      const ytMatch = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch) {
+        return {
+          type: 'iframe',
+          embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1`,
+          downloadUrl: trimmed
+        };
+      }
+
+      // Direct MP4 / WebM
+      return {
+        type: 'video',
+        embedUrl: trimmed,
+        downloadUrl: trimmed
+      };
+    }
+
+    function statusBadge(status) {
+      const map = {
+        pending: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        processing: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+        completed: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+      };
+      const label = (status || 'pending').charAt(0).toUpperCase() + (status || 'pending').slice(1);
+      return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${map[status] || map.pending}">
+        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>${label}
+      </span>`;
+    }
+
+    // Ensure user profile exists in Firestore
+    async function ensureUserProfile(user, explicitName = null) {
+      const ref = userDocRef(user.uid);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        const profile = {
+          uid: user.uid,
+          name: explicitName || user.displayName || (user.email ? user.email.split('@')[0] : 'Creator'),
+          email: user.email || 'guest@cinegen.ai',
+          credits: 50,
+          role: 'user',
+          createdAt: Date.now()
+        };
+        await setDoc(ref, profile);
+        return profile;
+      }
+      return snap.data();
+    }
+
+    // Auth listeners & switching
+    async function bootAuth() {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        }
+      } catch (err) {
+        console.warn('Custom token sign-in skipped:', err.message);
+      }
+
+      onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        $('loading-screen').classList.add('hidden');
+        if (user) {
+          try {
+            currentUserProfile = await ensureUserProfile(user);
+            $('auth-view').classList.add('hidden');
+            $('main-view').classList.remove('hidden');
+            startRealtimeListeners();
+            updateNavProfileUI();
+          } catch (err) {
+            console.error(err);
+            showToast('Failed to load user profile', 'error');
+          }
+        } else {
+          stopRealtimeListeners();
+          $('main-view').classList.add('hidden');
+          $('auth-view').classList.remove('hidden');
+        }
+        lucide.createIcons();
+      });
+    }
+
+    function stopRealtimeListeners() {
+      if (unsubUsers) { unsubUsers(); unsubUsers = null; }
+      if (unsubRequests) { unsubRequests(); unsubRequests = null; }
+    }
+
+    function startRealtimeListeners() {
+      stopRealtimeListeners();
+      if (!currentUser) return;
+
+      unsubUsers = onSnapshot(usersColRef(), (snap) => {
+        allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const me = allUsers.find(u => u.uid === currentUser.uid || u.id === currentUser.uid);
+        if (me) {
+          currentUserProfile = me;
+          updateNavProfileUI();
+        }
+        renderAdminUsers();
+        renderAdminOrders();
+        updateKPIs();
+      }, (err) => {
+        console.error('Users snapshot error:', err);
+      });
+
+      unsubRequests = onSnapshot(requestsColRef(), (snap) => {
+        allRequests = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderUserRequests();
+        renderAdminOrders();
+        renderAdminUsers();
+        updateKPIs();
+      }, (err) => {
+        console.error('Requests snapshot error:', err);
+      });
+    }
+
+    function updateNavProfileUI() {
+      if (!currentUserProfile) return;
+      $('nav-user-name').textContent = currentUserProfile.name || 'User';
+      $('nav-user-role').textContent = activeView === 'admin' ? 'Admin Mode' : 'Creator';
+      $('nav-credit-count').textContent = currentUserProfile.credits ?? 0;
+      $('stat-credits').textContent = currentUserProfile.credits ?? 0;
+      $('recharge-user-email').textContent = currentUserProfile.email || '';
+    }
+
+    function updateKPIs() {
+      if (!currentUser) return;
+      const myReqs = allRequests.filter(r => r.userId === currentUser.uid);
+      $('stat-completed').textContent = myReqs.filter(r => r.status === 'completed').length;
+      $('stat-pending').textContent = myReqs.filter(r => r.status !== 'completed').length;
+      $('my-videos-count').textContent = `${myReqs.length} item${myReqs.length === 1 ? '' : 's'}`;
+
+      const pendingCount = allRequests.filter(r => r.status === 'pending').length;
+      $('admin-kpi-pending').textContent = pendingCount;
+      $('admin-kpi-users').textContent = allUsers.length;
+      $('admin-kpi-completed').textContent = allRequests.filter(r => r.status === 'completed').length;
+
+      const pill = $('admin-pending-pill');
+      if (pendingCount > 0) {
+        pill.textContent = pendingCount;
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    // Render User's private gallery
+    function renderUserRequests() {
+      const container = $('user-requests-list');
+      if (!currentUser) return;
+      const myReqs = allRequests.filter(r => r.userId === currentUser.uid);
+
+      if (myReqs.length === 0) {
+        container.innerHTML = `
+          <div class="glass-card rounded-3xl p-10 text-center border-dashed border-zinc-800">
+            <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-3 text-zinc-500">
+              <i data-lucide="film" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-zinc-200">No video requests yet</p>
+            <p class="text-xs text-zinc-500 mt-1">Upload a photo on the left to generate your first AI video.</p>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = myReqs.map(req => {
+        const isDone = req.status === 'completed' && req.outputVideoUrl;
+        return `
+          <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row gap-4 transition hover:border-zinc-700">
+            <div class="w-full sm:w-28 h-28 shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800">
+              <img src="${req.inputPhotoData || 'https://placehold.co/200x200/18181b/71717a?text=Photo'}"
+                   alt="Uploaded photo" class="w-full h-full object-cover" />
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col justify-between">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  ${statusBadge(req.status)}
+                  <span class="text-[11px] text-zinc-500">${formatDate(req.createdAt)}</span>
+                </div>
+                <p class="text-sm text-zinc-200 line-clamp-2">${escapeHtml(req.prompt)}</p>
+                <div class="flex items-center gap-2 mt-2">
+                  <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">${escapeHtml(req.aspectRatio || '16:9')}</span>
+                </div>
+              </div>
+              <div class="mt-3 pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+                ${isDone ? `
+                  <button type="button" data-watch-id="${req.id}"
+                    class="watch-video-btn gradient-btn px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                    Watch / Download Video
+                  </button>
+                ` : `
+                  <span class="text-xs text-zinc-500 flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-violet-400"></i>
+                    ${req.status === 'processing' ? 'Generating in studio...' : 'Queued for generation'}
+                  </span>
+                `}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.querySelectorAll('.watch-video-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const req = allRequests.find(r => r.id === btn.dataset.watchId);
+          if (req) openVideoModal(req);
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    // Render Admin Orders Queue
+    function renderAdminOrders() {
+      const container = $('admin-orders-list');
+      const filtered = adminFilter === 'all'
+        ? allRequests
+        : allRequests.filter(r => r.status === adminFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="glass-card rounded-3xl p-10 text-center">
+            <p class="text-sm font-medium text-zinc-400">No orders in "${adminFilter}" filter.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(req => {
+        const owner = allUsers.find(u => u.uid === req.userId || u.id === req.userId);
+        const ownerCredits = owner ? owner.credits : '?';
+        return `
+          <div class="glass-card rounded-2xl p-5 flex flex-col lg:flex-row gap-5">
+            <!-- Photo & Download -->
+            <div class="w-full lg:w-44 shrink-0 space-y-2">
+              <div class="h-44 lg:h-40 rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800">
+                <img src="${req.inputPhotoData || 'https://placehold.co/300x300/18181b/71717a?text=Photo'}"
+                     alt="User upload" class="w-full h-full object-cover" />
+              </div>
+              <a href="${req.inputPhotoData || '#'}" download="cinegen_${(req.userName || 'user').replace(/\s+/g, '_')}_${req.id.slice(0,5)}.jpg"
+                class="w-full py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Photo
+              </a>
+            </div>
+
+            <!-- Details & Fulfillment -->
+            <div class="flex-1 min-w-0 flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-bold text-white">${escapeHtml(req.userName || 'User')}</span>
+                      <span class="text-xs text-zinc-500">${escapeHtml(req.userEmail || '')}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 text-[10px] font-semibold">
+                        ${ownerCredits} credits left
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">${formatDate(req.createdAt)} • Ratio: ${escapeHtml(req.aspectRatio || '16:9')}</p>
+                  </div>
+                  ${statusBadge(req.status)}
+                </div>
+
+                <!-- Prompt box -->
+                <div class="mt-3 p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-start justify-between gap-3">
+                  <p class="text-xs text-zinc-200 leading-relaxed flex-1">${escapeHtml(req.prompt)}</p>
+                  <button type="button" data-copy-prompt="${escapeHtml(req.prompt)}"
+                    class="copy-prompt-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition">
+                    <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                  </button>
+                </div>
+              </div>
+
+              <!-- Fulfillment Form -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-zinc-800/80">
+                <select data-status-select="${req.id}"
+                  class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-medium text-white outline-none focus:border-violet-500">
+                  <option value="pending" ${req.status === 'pending' ? 'selected' : ''}>Pending</option>
+                  <option value="processing" ${req.status === 'processing' ? 'selected' : ''}>Processing</option>
+                  <option value="completed" ${req.status === 'completed' ? 'selected' : ''}>Completed</option>
+                </select>
+                <input type="url" data-video-input="${req.id}" value="${escapeHtml(req.outputVideoUrl || '')}"
+                  placeholder="Paste Google Drive, YouTube Unlisted, or MP4 link..."
+                  class="sm:col-span-6 px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white placeholder-zinc-500 outline-none focus:border-violet-500" />
+                <button type="button" data-deliver-id="${req.id}"
+                  class="deliver-btn sm:col-span-3 gradient-btn py-2.5 px-3 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i> Save & Deliver
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.querySelectorAll('.copy-prompt-btn').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copyPrompt, 'Prompt copied!'));
+      });
+
+      container.querySelectorAll('.deliver-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.deliverId;
+          const selectEl = container.querySelector(`[data-status-select="${id}"]`);
+          const inputEl = container.querySelector(`[data-video-input="${id}"]`);
+          const videoUrl = inputEl.value.trim();
+          let status = selectEl.value;
+          if (videoUrl && status === 'pending') status = 'completed';
+
+          btn.disabled = true;
+          try {
+            await updateDoc(requestDocRef(id), {
+              status,
+              outputVideoUrl: videoUrl,
+              updatedAt: Date.now()
+            });
+            showToast(status === 'completed' ? 'Video delivered to user!' : 'Order updated!', 'success');
+          } catch (err) {
+            console.error(err);
+            showToast('Update failed: ' + err.message, 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    // Render Admin Users Table
+    function renderAdminUsers() {
+      const tbody = $('admin-users-tbody');
+      if (allUsers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-zinc-500">No users registered yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = allUsers.map(u => {
+        const orderCount = allRequests.filter(r => r.userId === (u.uid || u.id)).length;
+        return `
+          <tr class="hover:bg-zinc-900/50 transition">
+            <td class="px-6 py-4 font-medium text-white">${escapeHtml(u.name || 'Creator')}</td>
+            <td class="px-6 py-4 text-zinc-400 text-xs">${escapeHtml(u.email || '')}</td>
+            <td class="px-6 py-4 text-zinc-300 text-xs">${orderCount}</td>
+            <td class="px-6 py-4">
+              <span class="px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-500/25 text-violet-300 text-xs font-bold">
+                ${u.credits ?? 0}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button data-uid="${u.id}" data-delta="-10" class="credit-adj-btn px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-red-500/20 hover:text-red-300 border border-zinc-700 text-xs font-semibold transition">-10</button>
+                <button data-uid="${u.id}" data-delta="10" class="credit-adj-btn px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-emerald-500/20 hover:text-emerald-300 border border-zinc-700 text-xs font-semibold transition">+10</button>
+                <button data-uid="${u.id}" data-delta="50" class="credit-adj-btn px-2.5 py-1 rounded-lg bg-violet-600/20 hover:bg-violet-600/40 text-violet-200 border border-violet-500/30 text-xs font-semibold transition">+50</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('.credit-adj-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const uid = btn.dataset.uid;
+          const delta = Number(btn.dataset.delta);
+          try {
+            await updateDoc(userDocRef(uid), { credits: increment(delta) });
+            showToast(`${delta > 0 ? '+' : ''}${delta} credits updated`, 'success');
+          } catch (err) {
+            showToast('Failed to update credits', 'error');
+          }
+        });
+      });
+    }
+
+    // Video Modal
+    function openVideoModal(req) {
+      const parsed = parseVideoUrl(req.outputVideoUrl);
+      $('video-modal-prompt').textContent = req.prompt || '';
+      const body = $('video-modal-body');
+      if (parsed.type === 'iframe') {
+        body.innerHTML = `<iframe src="${escapeHtml(parsed.embedUrl)}" class="w-full h-full border-0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      } else {
+        body.innerHTML = `<video src="${escapeHtml(parsed.embedUrl)}" controls autoplay class="w-full h-full object-contain"></video>`;
+      }
+      $('video-download-link').href = parsed.downloadUrl || req.outputVideoUrl;
+      $('video-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // Event Listeners
+    $('tab-login').addEventListener('click', () => {
+      authMode = 'login';
+      $('tab-login').className = 'py-2 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow';
+      $('tab-signup').className = 'py-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-white';
+      $('name-field').classList.add('hidden');
+      $('auth-submit-btn').querySelector('span').textContent = 'Sign In';
+    });
+
+    $('tab-signup').addEventListener('click', () => {
+      authMode = 'signup';
+      $('tab-signup').className = 'py-2 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow';
+      $('tab-login').className = 'py-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-white';
+      $('name-field').classList.remove('hidden');
+      $('auth-submit-btn').querySelector('span').textContent = 'Create Account (+50 Credits)';
+    });
+
+    $('google-signin-btn').addEventListener('click', async () => {
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        showToast('Signed in with Google!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Google Sign-In failed', 'error');
+      }
+    });
+
+    $('guest-signin-btn').addEventListener('click', async () => {
+      try {
+        await signInAnonymously(auth);
+        showToast('Signed in as Guest Demo User (+50 credits)!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Guest sign-in failed', 'error');
+      }
+    });
+
+    $('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('auth-email').value.trim();
+      const password = $('auth-password').value;
+      const name = $('auth-name').value.trim();
+      const btn = $('auth-submit-btn');
+      btn.disabled = true;
+      try {
+        if (authMode === 'signup') {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          if (name) await updateProfile(cred.user, { displayName: name });
+          await ensureUserProfile(cred.user, name || email.split('@')[0]);
+          showToast('Account created! 50 free credits added.', 'success');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Welcome back!', 'success');
+        }
+      } catch (err) {
+        showToast(err.message.replace('Firebase:', '').trim(), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('logout-btn').addEventListener('click', async () => {
+      await signOut(auth);
+      showToast('Signed out', 'info');
+    });
+
+    // View Switching (Studio <-> Admin Panel)
+    $('nav-user-btn').addEventListener('click', () => {
+      activeView = 'user';
+      $('user-dashboard').classList.remove('hidden');
+      $('admin-dashboard').classList.add('hidden');
+      $('nav-user-btn').className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-zinc-800 text-white shadow';
+      $('nav-admin-btn').className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-zinc-400 hover:text-white';
+      updateNavProfileUI();
+    });
+
+    $('nav-admin-btn').addEventListener('click', () => {
+      activeView = 'admin';
+      $('user-dashboard').classList.add('hidden');
+      $('admin-dashboard').classList.remove('hidden');
+      $('nav-admin-btn').className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-zinc-800 text-white shadow';
+      $('nav-user-btn').className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-zinc-400 hover:text-white';
+      updateNavProfileUI();
+    });
+
+    // Admin Sub-Tabs
+    $('admin-tab-orders').addEventListener('click', () => {
+      $('admin-orders-section').classList.remove('hidden');
+      $('admin-users-section').classList.add('hidden');
+      $('admin-tab-orders').className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-white shadow transition';
+      $('admin-tab-users').className = 'px-4 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+    });
+    $('admin-tab-users').addEventListener('click', () => {
+      $('admin-orders-section').classList.add('hidden');
+      $('admin-users-section').classList.remove('hidden');
+      $('admin-tab-users').className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-white shadow transition';
+      $('admin-tab-orders').className = 'px-4 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+    });
+
+    // Admin Filter Buttons
+    document.querySelectorAll('.admin-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        adminFilter = btn.dataset.filter;
+        document.querySelectorAll('.admin-filter-btn').forEach(b => {
+          b.className = 'admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white';
+        });
+        btn.className = 'admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white';
+        renderAdminOrders();
+      });
+    });
+
+    // Photo Upload & Drop Zone
+    const dropZone = $('drop-zone');
+    const photoInput = $('photo-input');
+
+    dropZone.addEventListener('click', (e) => {
+      if (e.target.closest('#clear-photo-btn')) return;
+      photoInput.click();
+    });
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-violet-500');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-violet-500'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-violet-500');
+      if (e.dataTransfer.files?.[0]) handlePhotoFile(e.dataTransfer.files[0]);
+    });
+    photoInput.addEventListener('change', (e) => {
+      if (e.target.files?.[0]) handlePhotoFile(e.target.files[0]);
+    });
+
+    async function handlePhotoFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showToast('Please select a valid image file', 'error');
+        return;
+      }
+      try {
+        selectedPhotoBase64 = await compressImageToBase64(file, 800, 0.72);
+        $('upload-preview').src = selectedPhotoBase64;
+        $('upload-placeholder').classList.add('hidden');
+        $('upload-preview-wrap').classList.remove('hidden');
+        showToast('Photo ready & optimized!', 'success');
+      } catch (err) {
+        showToast('Could not process image', 'error');
+      }
+    }
+
+    $('clear-photo-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectedPhotoBase64 = null;
+      photoInput.value = '';
+      $('upload-preview').src = '';
+      $('upload-preview-wrap').classList.add('hidden');
+      $('upload-placeholder').classList.remove('hidden');
+    });
+
+    // Prompt Presets
+    document.querySelectorAll('.preset-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const input = $('prompt-input');
+        const text = chip.textContent.trim();
+        input.value = input.value.trim() ? `${input.value.trim()}, ${text}` : text;
+        input.focus();
+      });
+    });
+
+    // Submit Video Request
+    $('video-request-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !currentUserProfile) return;
+      if (!selectedPhotoBase64) {
+        showToast('Please upload a reference photo first', 'warning');
+        return;
+      }
+      const prompt = $('prompt-input').value.trim();
+      if (!prompt) {
+        showToast('Please describe the video motion', 'warning');
+        return;
+      }
+      if ((currentUserProfile.credits ?? 0) < 10) {
+        showToast('Insufficient credits! Click "Add Credits" to recharge.', 'error');
+        $('recharge-modal').classList.remove('hidden');
+        return;
+      }
+
+      const aspectRatio = document.querySelector('input[name="aspectRatio"]:checked')?.value || '16:9';
+      const btn = $('generate-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Submitting Request...</span>`;
+      lucide.createIcons();
+
+      try {
+        await addDoc(requestsColRef(), {
+          userId: currentUser.uid,
+          userName: currentUserProfile.name || 'Creator',
+          userEmail: currentUserProfile.email || '',
+          inputPhotoData: selectedPhotoBase64,
+          prompt,
+          aspectRatio,
+          status: 'pending',
+          outputVideoUrl: '',
+          createdAt: Date.now()
+        });
+        await updateDoc(userDocRef(currentUser.uid), { credits: increment(-10) });
+
+        // Reset form
+        $('prompt-input').value = '';
+        selectedPhotoBase64 = null;
+        photoInput.value = '';
+        $('upload-preview-wrap').classList.add('hidden');
+        $('upload-placeholder').classList.remove('hidden');
+        showToast('Request submitted! 10 credits deducted.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Submission failed: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="wand-2" class="w-4 h-4"></i><span>Generate Video (10 Credits)</span>`;
+        lucide.createIcons();
+      }
+    });
+
+    // Modals
+    $('close-video-modal').addEventListener('click', () => {
+      $('video-modal').classList.add('hidden');
+      $('video-modal-body').innerHTML = '';
+    });
+    $('open-recharge-btn').addEventListener('click', () => $('recharge-modal').classList.remove('hidden'));
+    $('nav-credits-btn').addEventListener('click', () => $('recharge-modal').classList.remove('hidden'));
+    $('close-recharge-modal').addEventListener('click', () => $('recharge-modal').classList.add('hidden'));
+    $('close-recharge-btn-2').addEventListener('click', () => $('recharge-modal').classList.add('hidden'));
+    $('copy-email-btn').addEventListener('click', () => copyText($('recharge-user-email').textContent, 'Email copied!'));
+
+    // Start app
+    bootAuth();
+  </script>
+</body>
+</html>

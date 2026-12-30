@@ -816,7 +816,10 @@
       });
     }
 
-    function updateNavProfileUI() {
+   function updateNavProfileUI() {
+      const isAdmin = currentUser && currentUser.email === ADMIN_EMAIL;
+      if ($('nav-admin-btn')) $('nav-admin-btn').classList.toggle('hidden', !isAdmin);
+
       if (!currentUserProfile) return;
       $('nav-user-name').textContent = currentUserProfile.name || 'User';
       $('nav-user-role').textContent = activeView === 'admin' ? 'Admin Mode' : 'Creator';
